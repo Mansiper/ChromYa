@@ -24,7 +24,7 @@ select option { background: var(--bar); color: var(--fg); }
 #b-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45vw; }
 #bottom { gap: 14px; }
 #b-chap { width: 22%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
-#b-seek { flex: 1; accent-color: var(--fg); }
+#b-seek { flex: 1; accent-color: var(--muted); }
 .pgbox { white-space: nowrap; }
 #b-pg {
   width: 64px; padding: 3px 6px; text-align: right; background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
@@ -99,3 +99,18 @@ body.home #top, body.home #bottom, body.home #stage, body.home #toc { display: n
 }
 #msg[hidden] { display: none; }
 #msg.error { color: #d33; }
+
+#b-show {
+  display: none; position: fixed; top: 2px; right: 2px; z-index: 4; padding: 0 8px; line-height: 20px;
+  opacity: .7; color: var(--fg); background: var(--bar); border: 1px solid var(--line);
+  font-size: 18px; line-height: 26px; padding: 0 12px; box-shadow: 0 1px 6px rgba(0,0,0,.25);
+}
+#b-show:hover { opacity: 1; background: var(--hover); }
+body.nobars:not(.home) #b-show { display: block; }
+body.nobars #top, body.nobars #bottom { display: none; }
+body.nobars #toc { top: 0; bottom: 0; }
+body.nobars.peek #top, body.nobars.peek #bottom {
+  display: flex; position: fixed; left: 0; right: 0; z-index: 6; box-shadow: 0 2px 14px rgba(0,0,0,.3);
+}
+body.nobars.peek #top { top: 0; }
+body.nobars.peek #bottom { bottom: 0; }

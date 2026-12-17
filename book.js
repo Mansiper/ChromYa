@@ -22,6 +22,8 @@
   let page = 0;
   let returnPage = null;
   let saveTimer = null;
+  let curChap = -2;
+  let tocItems = [];
 
   // ------------------------------------------------------------ storage
   const idbReady = new Promise((res, rej) => {
@@ -69,6 +71,7 @@
     document.body.dataset.theme = S.theme;
     document.body.dataset.font = S.font;
     document.documentElement.style.setProperty('--fs', S.fontSize + 'px');
+    document.body.classList.toggle('nobars', !!S.hideBars);
     $('b-font').value = S.font;
   }
 
@@ -88,10 +91,11 @@
     const sw = stage.clientWidth;
     const sh = stage.clientHeight;
     N = S.spread || (sw >= 1000 ? 2 : 1);
-    const padX = Math.max(20, Math.round(sw * 0.04));
+    const base = N === 2 ? Math.max(40, Math.round(sw * 0.05)) : 48;
+    const padX = Math.max(70, Math.round(base / 3)); // side margins
     const padY = 24;
-    gap = N === 2 ? Math.max(40, Math.round(sw * 0.05)) : 48;
-    colW = clamp(Math.floor((sw - 2 * padX - (N - 1) * gap) / N), 200, 700);
+    gap = Math.round(base / 2); // gap between columns is half of it
+    colW = clamp(Math.floor((sw - 2 * padX - (N - 1) * gap) / N), 200, N === 2 ? 1000 : 700);
     const V = N * colW + (N - 1) * gap;
     const H = Math.max(200, sh - 2 * padY);
     step = V + gap;
@@ -151,7 +155,21 @@
     return { u, f: clamp((x - starts[u]) / span, 0, 1) };
   }
 
+  // exact text position at the top-left of the visible page (survives any re-layout)
+  function caretAnchor() {
+    const r = view.getBoundingClientRect();
+    const range = document.caretRangeFromPoint(r.left + 3, r.top + 3);
+    return range && flow.contains(range.startContainer) && range.startContainer !== flow ? range : null;
+  }
+
   function pageFromAnchor(a) {
+    if (a.range) {
+      const rc = a.range.getClientRects()[0] || a.range.getBoundingClientRect();
+      if (rc && (rc.width || rc.height)) {
+        const x = rc.left - flow.getBoundingClientRect().left;
+        return clamp(Math.floor((x + 1) / step), 0, spreads - 1);
+      }
+    }
     const u = clamp(a.u, 0, starts.length - 1);
     const end = u + 1 < starts.length ? starts[u + 1] : totalW;
     const x = starts[u] + a.f * Math.max(1, end - starts[u]);
@@ -161,8 +179,7 @@
   async function layout(anchor) {
     if (!book) return;
     metrics();
-    flow.style.transition = 'none';
-    flow.style.transform = 'translateX(0)';
+    view.scrollLeft = 0;
     await imagesReady();
     measure();
     if (anchor) page = pageFromAnchor(anchor);
@@ -172,8 +189,8 @@
 
   function apply(animate) {
     page = clamp(page, 0, spreads - 1);
-    flow.style.transition = animate ? 'transform .18s ease' : 'none';
-    flow.style.transform = `translateX(${-page * step}px)`;
+    // scrolling a clipped box avoids promoting the whole book to one giant compositor layer
+    view.scrollLeft = page * step;
 
     const first = page * N + 1;
     $('b-seek').max = String(Math.max(0, spreads - 1));
@@ -184,11 +201,14 @@
     $('b-pct').textContent = Math.round((100 * page) / Math.max(1, spreads - 1)) + '%';
 
     let cur = -1;
-    tocPages.forEach((p, i) => {
-      if (p <= page) cur = i;
-    });
-    $('b-chap').textContent = cur >= 0 ? book.toc[cur].title : '';
-    document.querySelectorAll('.toc-item').forEach((el, i) => el.classList.toggle('current', i === cur));
+    for (let i = 0; i < tocPages.length; i++) {
+      if (tocPages[i] <= page) cur = i;
+    }
+    if (cur !== curChap) {
+      curChap = cur;
+      $('b-chap').textContent = cur >= 0 ? book.toc[cur].title : '';
+      tocItems.forEach((el, i) => el.classList.toggle('current', i === cur));
+    }
     scheduleSave();
   }
 
@@ -225,6 +245,7 @@
   function buildToc() {
     const list = $('toc-list');
     list.replaceChildren();
+    curChap = -2;
     book.toc.forEach((t) => {
       const d = document.createElement('div');
       d.className = 'toc-item';
@@ -243,6 +264,7 @@
       });
       list.append(d);
     });
+    tocItems = [...list.children];
   }
   function buildTocHighlight() {
     const cur = document.querySelector('.toc-item.current');
@@ -425,6 +447,7 @@
 
   const reflow = () => {
     const a = currentAnchor();
+    if (a) a.range = caretAnchor();
     saveSettings();
     applySettings();
     layout(a);
@@ -445,6 +468,41 @@
     S.font = $('b-font').value;
     reflow();
   });
+  const toggleBars = () => {
+    const a = currentAnchor();
+    if (a) a.range = caretAnchor();
+    peek(false);
+    S.hideBars = !S.hideBars;
+    saveSettings();
+    applySettings();
+    if (book) layout(a);
+  };
+  $('b-hide').addEventListener('click', toggleBars);
+  $('b-show').addEventListener('click', () => {
+    peek(false);
+    toggleBars();
+  });
+
+  // hover the corner button for 1s: panels slide over the text (no re-layout); leave the panel: they hide
+  let peekTimer = 0;
+  const peek = (on) => {
+    clearTimeout(peekTimer);
+    document.body.classList.toggle('peek', on);
+  };
+  $('b-show').addEventListener('mouseenter', () => {
+    clearTimeout(peekTimer);
+    peekTimer = setTimeout(() => peek(true), 1000);
+  });
+  $('b-show').addEventListener('mouseleave', () => clearTimeout(peekTimer));
+  const peekLeave = (e) => {
+    if (!document.body.classList.contains('peek')) return;
+    const to = e.relatedTarget;
+    if (to && (to.closest?.('#top') || to.closest?.('#bottom'))) return;
+    if (document.activeElement && document.activeElement.matches('select, input')) return;
+    peek(false);
+  };
+  $('top').addEventListener('mouseleave', peekLeave);
+  $('bottom').addEventListener('mouseleave', peekLeave);
   const nextTheme = () => {
     S.theme = THEMES[(THEMES.indexOf(S.theme) + 1) % THEMES.length];
     saveSettings();
@@ -506,6 +564,7 @@
     else if (k === '-') $('b-fminus').click();
     else if (k === 't' || k === 'T') nextTheme();
     else if (k === 'c' || k === 'C') toggleToc();
+    else if (k === 'h' || k === 'H') toggleBars();
     else if (k === 'Escape') $('toc').hidden = true;
     else return;
     e.preventDefault();
