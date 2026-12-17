@@ -1,0 +1,87 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: system-ui, "Segoe UI", sans-serif;
+  color: #fff;
+  background: #14161c;
+}
+#bg {
+  position: fixed; inset: 0; z-index: -1;
+  background: linear-gradient(135deg, #1d2433, #0e1017) center / cover no-repeat;
+}
+main {
+  max-width: 920px; margin: 0 auto; padding: 12vh 24px 80px;
+  display: flex; flex-direction: column; align-items: center; gap: 40px;
+}
+#search { width: 100%; max-width: 560px; }
+#q {
+  width: 100%; padding: 13px 20px; font-size: 16px; color: #fff;
+  background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.2);
+  border-radius: 999px; outline: none; backdrop-filter: blur(10px);
+}
+#q::placeholder { color: rgba(255,255,255,.6); }
+#q:focus { background: rgba(255,255,255,.22); }
+
+#grid {
+  width: 100%; display: grid; gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+}
+.tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 18px 8px 12px; border-radius: 16px; color: #fff; text-decoration: none;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.14);
+  backdrop-filter: blur(10px); transition: transform .12s, background .12s;
+}
+.tile:hover { background: rgba(255,255,255,.22); transform: translateY(-2px); }
+.tile .ico {
+  width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center;
+  background: rgba(255,255,255,.9); color: #222; font-weight: 700; font-size: 22px; overflow: hidden;
+}
+.tile .ico img { width: 32px; height: 32px; }
+.tile .name { max-width: 100%; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile .tools { display: none; position: absolute; top: 4px; right: 4px; gap: 2px; }
+.editing .tile .tools { display: flex; }
+.editing .tile { cursor: grab; }
+.tile.dragging { opacity: .4; }
+.tools button {
+  width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; cursor: pointer;
+  background: rgba(0,0,0,.55); color: #fff; font-size: 12px;
+}
+.tools button:hover { background: rgba(0,0,0,.85); }
+.add {
+  display: none; align-items: center; justify-content: center; min-height: 112px; border-radius: 16px;
+  border: 2px dashed rgba(255,255,255,.35); color: rgba(255,255,255,.8); font-size: 32px;
+  background: transparent; cursor: pointer;
+}
+.editing .add { display: flex; }
+.add:hover { background: rgba(255,255,255,.1); }
+
+#toolbar {
+  position: fixed; right: 16px; bottom: 16px; display: flex; gap: 8px; align-items: flex-end;
+}
+#toolbar > button, #bgpanel button {
+  border: 0; border-radius: 10px; color: #fff; cursor: pointer; font-size: 16px;
+  background: rgba(0,0,0,.45); padding: 9px 12px; backdrop-filter: blur(8px);
+}
+#toolbar > button:hover, #bgpanel button:hover { background: rgba(0,0,0,.7); }
+.editing #edit { background: #3b82f6; }
+#bgpanel {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px;
+  background: rgba(0,0,0,.6); backdrop-filter: blur(10px); font-size: 13px;
+}
+#bgpanel[hidden] { display: none; }
+#bgpanel label { display: flex; gap: 8px; align-items: center; }
+
+dialog {
+  border: 0; border-radius: 14px; padding: 20px; width: 340px; color: #fff; background: #23262f;
+}
+dialog::backdrop { background: rgba(0,0,0,.55); }
+dialog h3 { margin: 0 0 12px; }
+dialog label { display: block; font-size: 13px; margin-bottom: 12px; color: #bbb; }
+dialog input[type=text] {
+  display: block; width: 100%; margin-top: 4px; padding: 9px 10px; border-radius: 8px;
+  border: 1px solid #444; background: #14161c; color: #fff; font-size: 14px;
+}
+.actions { display: flex; justify-content: flex-end; gap: 8px; }
+.actions button { border: 0; border-radius: 8px; padding: 8px 16px; cursor: pointer; color: #fff; background: #3a3e4a; }
+.actions .primary { background: #3b82f6; }

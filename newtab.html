@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>New Tab</title>
+  <link rel="stylesheet" href="newtab.css">
+</head>
+<body>
+  <div id="bg"></div>
+  <main>
+    <form id="search">
+      <input id="q" type="text" placeholder="Search or enter address" autocomplete="off" autofocus>
+    </form>
+    <div id="grid"></div>
+  </main>
+
+  <div id="toolbar">
+    <div id="bgpanel" hidden>
+      <button id="pick" type="button">Choose image…</button>
+      <button id="clearbg" type="button">Remove image</button>
+      <label>Dimming <input id="dim" type="range" min="0" max="80" value="25"></label>
+      <input id="file" type="file" accept="image/*" hidden>
+    </div>
+    <button id="booksbtn" type="button" title="Books (EPUB / FB2)">📖</button>
+    <button id="bgbtn" type="button" title="Background">🖼</button>
+    <button id="edit" type="button" title="Edit links">✎</button>
+  </div>
+
+  <dialog id="dlg">
+    <form id="linkform" method="dialog">
+      <h3 id="dlgtitle">Link</h3>
+      <label>Title <input id="f-title" type="text" autocomplete="off"></label>
+      <label>URL <input id="f-url" type="text" required autocomplete="off" placeholder="https://example.com"></label>
+      <div class="actions">
+        <button id="cancel" type="button">Cancel</button>
+        <button type="submit" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="newtab.js"></script>
+  <script src="gestures.js"></script>
+</body>
+</html>

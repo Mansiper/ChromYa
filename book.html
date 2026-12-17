@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Books</title>
+  <link rel="stylesheet" href="book.css">
+</head>
+<body data-theme="light" class="home">
+  <header id="top">
+    <button id="b-toc" title="Contents (C)">☰</button>
+    <button id="b-lib" title="Library">📚</button>
+    <div id="b-title"></div>
+    <div class="grow"></div>
+    <button id="b-view" title="One / two pages">❐</button>
+    <button id="b-fminus" title="Smaller text (-)">A−</button>
+    <button id="b-fplus" title="Larger text (+)">A+</button>
+    <select id="b-font" title="Font">
+      <option value="serif">Serif</option>
+      <option value="sans">Sans</option>
+    </select>
+    <button id="b-theme" title="Theme (T)">◐</button>
+    <button id="b-fs" title="Fullscreen">⛶</button>
+  </header>
+
+  <main id="stage"><div id="view"><div id="flow"></div></div></main>
+
+  <footer id="bottom">
+    <button id="b-back" title="Back to where you were" hidden>↩</button>
+    <span id="b-chap"></span>
+    <input id="b-seek" type="range" min="0" max="0" value="0">
+    <span class="pgbox"><input id="b-pg" type="number" min="1" value="1"> / <span id="b-total">0</span></span>
+    <span id="b-pct"></span>
+  </footer>
+
+  <aside id="toc" hidden>
+    <div class="toc-head"><span>Contents</span><button id="toc-close">✕</button></div>
+    <div id="toc-list"></div>
+  </aside>
+
+  <div id="home">
+    <div class="home-inner">
+      <h1>Books</h1>
+      <div id="drop">
+        <button id="open" type="button">Open file…</button>
+        <p>or drop an <b>.epub</b> / <b>.fb2</b> / <b>.fb2.zip</b> file anywhere on this page</p>
+        <input id="file" type="file" accept=".epub,.fb2,.zip,application/epub+zip" hidden>
+      </div>
+      <h2>Recent</h2>
+      <div id="recent"></div>
+    </div>
+  </div>
+
+  <div id="msg" hidden></div>
+
+  <script src="vendor/jszip.min.js"></script>
+  <script src="bookformats.js"></script>
+  <script src="translate.js"></script>
+  <script src="book.js"></script>
+</body>
+</html>
