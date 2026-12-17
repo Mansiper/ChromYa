@@ -127,16 +127,6 @@ Open from `chrome://extensions` → Details → Extension options:
 - **Book reader:** no DRM, MOBI/AZW or embedded fonts.
 - **Keys** are stored in plain `chrome.storage.local` in this browser profile.
 
-## Changelog
-- Renamed to **ChromYa**; added extension icons (`icons/`, made from `icon.png`) and store packaging instructions.
-- Picture-in-picture: opens only on a tab switch (not when another window is opened over the same tab); the window size is saved on close and reused.
-- Read aloud: hotkey changed to **Alt+Shift+L**; status stages shown in the panel; OpenAI voice is the default when a key is saved.
-- Read aloud: reads / analyzes only the **selected text**; option to send the selection **straight to the voice**.
-- Ad removal: **custom system message** with a built-in default (`defaults.js`).
-- **Persistent audio cache** for OpenAI speech (`audiocache.js`).
-- **Translate selected text** (Alt+Shift+Y and context menu) with the built-in Translator API, plus Copy / Listen / Improve with AI.
-- **Feature checkboxes** in Options for every feature.
-- Picture-in-picture: **↩ Back to tab** now retries the tab switch (Chrome rejects tab edits right after a click) so it works reliably.
 
 ## Files
 
