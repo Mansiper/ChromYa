@@ -13,7 +13,8 @@
     "favicon",
     "search",
     "webNavigation",
-    "contextMenus"
+    "contextMenus",
+    "offscreen"
   ],
   "host_permissions": [
     "<all_urls>"

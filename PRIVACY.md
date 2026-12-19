@@ -18,13 +18,13 @@ These are **off by default**. They work only if you enable them in Options and e
 
 | Feature | Data sent | Recipient |
 |---|---|---|
-| AI voice (read-aloud) | The text being read aloud | OpenAI (`api.openai.com`) |
+| Cloud voice (read-aloud, translation popup "Listen") | The text being read aloud | The engine you pick in Options: OpenAI (`api.openai.com`), ElevenLabs (`api.elevenlabs.io`), Google Cloud (`texttospeech.googleapis.com`), or the server URL you enter for a custom OpenAI-compatible voice server |
 | AI ad removal | Text of the article being read | OpenAI or Anthropic (`api.anthropic.com`) |
 | AI translation | The text you select to translate | OpenAI or Anthropic |
 
 The text is sent directly from your browser to the provider you chose, under your own account. It is subject to that provider's privacy policy. Your API keys are stored locally and sent only to that provider.
 
-The built-in Chrome translator, if used, runs on-device.
+The built-in Chrome translator, if used, runs on-device. The local **Kokoro** voice also runs on-device: no text leaves your computer, but the first use downloads the open model files (about 90 MB) from Hugging Face (`huggingface.co`); no personal data is sent in that request.
 
 ## Permissions
 

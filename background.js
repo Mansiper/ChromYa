@@ -206,8 +206,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (!tab) break;
       chrome.tabs.get(tab.id).then((t) => sendResponse({ active: !!t.active }), () => sendResponse({ active: true }));
       return true; // async response
+    case 'tts-engine':
+      TTS.status().then(sendResponse, (e) => sendResponse({ engine: 'browser', notice: String(e.message || e) }));
+      return true; // async response
     case 'tts':
-      ttsRequest(msg.text).then(sendResponse, (e) => sendResponse({ error: String(e.message || e) }));
+      TTS.speak(msg.text, msg.lang).then(sendResponse, (e) => sendResponse({ error: String(e.message || e) }));
       return true; // async response
     case 'translate-ai':
       aiTranslate(msg.text, msg.target).then((t) => sendResponse({ text: t.trim() }), (e) => sendResponse({ error: String(e.message || e) }));
@@ -236,7 +239,7 @@ chrome.action.onClicked.addListener(async (tab) => {
 });
 
 // ---- Ad / promo removal through Claude ----
-importScripts('defaults.js', 'audiocache.js');
+importScripts('defaults.js', 'audiocache.js', 'tts.js');
 
 async function cleanArticle(paras) {
   const cfg = await chrome.storage.local.get({
@@ -296,42 +299,4 @@ async function cleanArticle(paras) {
   const parsed = JSON.parse(m[0]);
   const remove = (parsed.remove || []).filter((n) => Number.isInteger(n) && n >= 0 && n < limited.length);
   return { remove };
-}
-
-// ---- OpenAI text-to-speech (mp3 returned to the page as base64) ----
-async function ttsRequest(text) {
-  const cfg = await chrome.storage.local.get({
-    openaiKey: '',
-    ttsModel: 'gpt-4o-mini-tts',
-    ttsVoice: 'coral',
-    cacheAudio: true,
-  });
-  if (!cfg.openaiKey) throw new Error('No OpenAI key');
-  const model = cfg.ttsModel || 'gpt-4o-mini-tts';
-  const voice = cfg.ttsVoice || 'coral';
-  const input = text.slice(0, 4000);
-
-  let k = null;
-  if (cfg.cacheAudio) {
-    try {
-      k = await AudioCache.key(model, voice, input);
-      const hit = await AudioCache.get(k);
-      if (hit) return { audio: hit };
-    } catch (e) {
-      console.warn('Audio cache unavailable:', e);
-    }
-  }
-
-  const res = await fetch('https://api.openai.com/v1/audio/speech', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${cfg.openaiKey}` },
-    body: JSON.stringify({ model, voice, input, response_format: 'mp3' }),
-  });
-  if (!res.ok) throw new Error(`API ${res.status}: ${(await res.text()).slice(0, 160)}`);
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-  const audio = btoa(bin);
-  if (k) AudioCache.put(k, audio).catch((e) => console.warn('Audio cache write failed:', e));
-  return { audio };
 }

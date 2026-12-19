@@ -198,19 +198,20 @@
       listenBtn.textContent = '■ Stop';
       const done = () => host && (listenBtn.textContent = '🔊 Listen');
       try {
-        const { openaiKey } = await chrome.storage.local.get({ openaiKey: '' });
-        if (!openaiKey) throw new Error('no key');
-        const r = await chrome.runtime.sendMessage({ type: 'tts', text: result });
+        // Same voice engine as read-aloud (Options); the translation is spoken in the target language.
+        const eng = await chrome.runtime.sendMessage({ type: 'tts-engine' });
+        if (!eng || eng.engine === 'browser') throw new Error('browser voice');
+        const r = await chrome.runtime.sendMessage({ type: 'tts', text: result, lang: tgt });
         if (!r || r.error) throw new Error((r && r.error) || 'no response');
         if (my !== token) return;
-        audio = new Audio('data:audio/mpeg;base64,' + r.audio);
+        audio = new Audio(`data:${r.mime || 'audio/mpeg'};base64,${r.audio}`);
         audio.onended = () => {
           audio = null;
           done();
         };
         await audio.play();
       } catch {
-        // No OpenAI key (or the request failed): use the browser voice.
+        // Browser voice chosen, or the remote voice failed: use the browser voice.
         audio = null;
         const u = new SpeechSynthesisUtterance(result);
         u.lang = tgt;

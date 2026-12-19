@@ -40,22 +40,69 @@
   </select>
 
   <h2>Read aloud – voice</h2>
-  <p><small>OpenAI voices sound natural and detect the language from the text. They use your OpenAI API credits for every article you read.</small></p>
+  <p><small>Used by read-aloud and by the 🔊 Listen button in the translation popup. Cloud engines send the text to that service with your own key; Kokoro and the browser voice stay on your computer.</small></p>
   <label for="engine">Voice engine</label>
   <select id="engine">
-    <option value="browser">Browser (system voice, free)</option>
+    <option value="browser">Browser (system voice, free, all languages)</option>
+    <option value="kokoro">Kokoro – local AI voice (free, English, no key)</option>
     <option value="openai">OpenAI text-to-speech</option>
+    <option value="custom">Custom server (OpenAI-compatible API, e.g. local Kokoro / Piper / LocalAI)</option>
+    <option value="elevenlabs">ElevenLabs</option>
+    <option value="google">Google Cloud Text-to-Speech</option>
   </select>
-  <label for="ttsModel">OpenAI speech model</label>
-  <input id="ttsModel" type="text" placeholder="gpt-4o-mini-tts">
-  <small>Must be a text-to-speech model (e.g. gpt-4o-mini-tts, tts-1). Realtime models do not work here.</small>
-  <label for="ttsVoice">OpenAI voice</label>
-  <input id="ttsVoice" type="text" list="voices" placeholder="coral">
-  <datalist id="voices">
-    <option>alloy</option><option>ash</option><option>ballad</option><option>coral</option><option>echo</option>
-    <option>fable</option><option>nova</option><option>onyx</option><option>sage</option><option>shimmer</option>
-    <option>verse</option><option>marin</option><option>cedar</option>
-  </datalist>
+
+  <div data-engine="kokoro">
+    <label for="kokoroVoice">Kokoro voice</label>
+    <input id="kokoroVoice" type="text" list="kokoroVoices" placeholder="af_heart">
+    <datalist id="kokoroVoices">
+      <option>af_heart</option><option>af_bella</option><option>af_nicole</option><option>af_sarah</option><option>af_sky</option>
+      <option>am_adam</option><option>am_michael</option><option>bf_emma</option><option>bf_isabella</option><option>bm_george</option><option>bm_lewis</option>
+    </datalist>
+    <small>Kokoro-82M runs inside the browser (WebAssembly). The first use downloads the model (about 90 MB, once). English text only; other languages fall back to the browser voice.</small>
+  </div>
+
+  <div data-engine="openai">
+    <label for="ttsModel">OpenAI speech model</label>
+    <input id="ttsModel" type="text" placeholder="gpt-4o-mini-tts">
+    <small>Must be a text-to-speech model (e.g. gpt-4o-mini-tts, tts-1). Realtime models do not work here. The key is in "API keys" below.</small>
+    <label for="ttsVoice">OpenAI voice</label>
+    <input id="ttsVoice" type="text" list="voices" placeholder="coral">
+    <datalist id="voices">
+      <option>alloy</option><option>ash</option><option>ballad</option><option>coral</option><option>echo</option>
+      <option>fable</option><option>nova</option><option>onyx</option><option>sage</option><option>shimmer</option>
+      <option>verse</option><option>marin</option><option>cedar</option>
+    </datalist>
+  </div>
+
+  <div data-engine="custom">
+    <label for="ttsCustomUrl">Server base URL</label>
+    <input id="ttsCustomUrl" type="text" placeholder="http://localhost:8880/v1">
+    <small>Any server that answers <code>POST {base URL}/audio/speech</code> like OpenAI does, e.g. Kokoro-FastAPI (<code>http://localhost:8880/v1</code>, model <code>kokoro</code>, voice <code>af_heart</code>), openedai-speech, LocalAI, or a hosted OpenAI-compatible service.</small>
+    <label for="ttsCustomKey">API key (leave empty for a local server)</label>
+    <input id="ttsCustomKey" type="password" autocomplete="off">
+    <label for="ttsCustomModel">Model</label>
+    <input id="ttsCustomModel" type="text" placeholder="kokoro">
+    <label for="ttsCustomVoice">Voice</label>
+    <input id="ttsCustomVoice" type="text" placeholder="af_heart">
+  </div>
+
+  <div data-engine="elevenlabs">
+    <label for="elevenKey">ElevenLabs API key</label>
+    <input id="elevenKey" type="password" autocomplete="off">
+    <label for="elevenVoice">Voice ID</label>
+    <input id="elevenVoice" type="text" placeholder="21m00Tcm4TlvDq8ikWAM">
+    <label for="elevenModel">Model</label>
+    <input id="elevenModel" type="text" list="elevenModels" placeholder="eleven_multilingual_v2">
+    <datalist id="elevenModels"><option>eleven_multilingual_v2</option><option>eleven_flash_v2_5</option><option>eleven_turbo_v2_5</option></datalist>
+  </div>
+
+  <div data-engine="google">
+    <label for="googleKey">Google Cloud API key (Text-to-Speech API enabled)</label>
+    <input id="googleKey" type="password" autocomplete="off">
+    <label for="googleVoice">Voice name (optional)</label>
+    <input id="googleVoice" type="text" placeholder="ru-RU-Wavenet-A">
+    <small>Empty = Google picks a default voice for the language of the text. A name such as <code>en-US-Neural2-C</code> also sets the language.</small>
+  </div>
 
   <label class="chk"><input id="cacheAudio" type="checkbox"> Cache generated speech (re-reading the same text is free)</label>
   <small id="cacheInfo"></small> <button type="button" class="sec" id="clearCache">Clear cache</button>
@@ -76,7 +123,7 @@
   <button type="button" class="sec" id="fillDefault">Insert built-in rules to edit</button>
 
   <h2>API keys</h2>
-  <label for="okey">OpenAI API key (voice and/or ad removal)</label>
+  <label for="okey">OpenAI API key (voice, ad removal and AI translation)</label>
   <input id="okey" type="password" autocomplete="off" placeholder="sk-...">
   <label for="omodel">OpenAI chat model (ad removal)</label>
   <input id="omodel" type="text" placeholder="gpt-4o-mini">
