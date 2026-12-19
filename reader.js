@@ -1,5 +1,5 @@
 // Injected on demand (toolbar button / Alt+Shift+L). Extracts the article, removes ads, reads it aloud
-// with either the browser's speech engine or OpenAI text-to-speech.
+// with the browser's speech engine or a remote / local voice engine chosen in Options (see tts.js).
 (() => {
   if (window.__smartReader) return window.__smartReader.toggle();
 
@@ -14,11 +14,13 @@
   let paused = false;
   let rate = 1;
   let lang = 'en-US';
-  let engine = 'browser'; // 'browser' | 'openai'
+  let engine = 'browser'; // 'browser' | 'remote' (any engine served by the background worker)
+  let voiceLabel = '';
+  let maxChunk = 700;
   let notice = '';
   let host = null;
   let ui = null;
-  let cur = null; // current <audio> controller (openai engine)
+  let cur = null; // current <audio> controller (remote engine)
   let needGesture = false;
   const audioCache = new Map();
 
@@ -73,7 +75,7 @@
         return;
       }
       paused = !paused;
-      if (engine === 'openai') {
+      if (engine === 'remote') {
         if (cur) paused ? cur.a.pause() : cur.a.play().catch(() => {});
       } else {
         paused ? speechSynthesis.pause() : speechSynthesis.resume();
@@ -83,7 +85,7 @@
     speed.onchange = () => {
       rate = Number(speed.value);
       chrome.storage.local.set({ rate });
-      if (engine === 'openai') {
+      if (engine === 'remote') {
         if (cur) cur.a.playbackRate = rate;
       } else if (chunks.length) playFrom(pos);
     };
@@ -152,7 +154,7 @@
   }
 
   const buildChunks = () =>
-    paras.flatMap((p, i) => splitText(p, engine === 'openai' ? 700 : 220).map((text) => ({ text, para: i })));
+    paras.flatMap((p, i) => splitText(p, engine === 'remote' ? maxChunk : 220).map((text) => ({ text, para: i })));
 
   function detectLang(text) {
     const sample = text.slice(0, 2000);
@@ -167,16 +169,16 @@
     return voices.find((v) => /natural|online|google/i.test(v.name)) || voices[0] || null;
   }
 
-  // ---- OpenAI voice ----
+  // ---- remote / local voice (OpenAI, custom server, ElevenLabs, Google, Kokoro) ----
   function fetchAudio(i) {
     if (i >= chunks.length) return null;
     if (!audioCache.has(i)) {
-      const p = chrome.runtime.sendMessage({ type: 'tts', text: chunks[i].text }).then((r) => {
+      const p = chrome.runtime.sendMessage({ type: 'tts', text: chunks[i].text, lang }).then((r) => {
         if (!r || r.error) throw new Error((r && r.error) || 'no response');
         const bin = atob(r.audio);
         const bytes = new Uint8Array(bin.length);
         for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
-        return bytes;
+        return { bytes, mime: r.mime || 'audio/mpeg' };
       });
       p.catch(() => audioCache.delete(i));
       audioCache.set(i, p);
@@ -186,14 +188,14 @@
 
   function fallbackToBrowser(reason) {
     engine = 'browser';
-    notice = `OpenAI voice unavailable (${String(reason).slice(0, 90)}). Using the browser voice.`;
+    notice = `${voiceLabel} unavailable (${String(reason).slice(0, 90)}). Using the browser voice.`;
     const para = chunks[Math.min(pos, chunks.length - 1)].para;
     chunks = buildChunks();
     const idx = chunks.findIndex((c) => c.para >= para);
     playFrom(idx < 0 ? 0 : idx);
   }
 
-  async function stepOpenAI(my) {
+  async function stepRemote(my) {
     if (my !== session) return;
     if (pos >= chunks.length) {
       setStatus('Done.');
@@ -201,12 +203,12 @@
       return;
     }
     const ready = audioCache.has(pos);
-    if (!ready) setStatus(pos === 0 ? 'Sending text to OpenAI voice…' : 'Generating speech…');
+    if (!ready) setStatus(pos === 0 ? `Sending text to ${voiceLabel}…` : 'Generating speech…');
     fetchAudio(pos + 1);
     fetchAudio(pos + 2);
-    let bytes;
+    let clip;
     try {
-      bytes = await fetchAudio(pos);
+      clip = await fetchAudio(pos);
     } catch (e) {
       if (my === session) fallbackToBrowser(e.message || e);
       return;
@@ -214,7 +216,7 @@
     if (my !== session) return;
     setStatus(chunks[pos].text);
 
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+    const url = URL.createObjectURL(new Blob([clip.bytes], { type: clip.mime }));
     const a = new Audio(url);
     a.playbackRate = rate;
     a.preservesPitch = true;
@@ -232,7 +234,7 @@
       URL.revokeObjectURL(url);
       audioCache.delete(pos);
       pos++;
-      stepOpenAI(my);
+      stepRemote(my);
     };
     a.onerror = () => my === session && fallbackToBrowser('audio blocked by this page');
     if (!paused) {
@@ -284,7 +286,7 @@
     needGesture = false;
     if (ui) ui.play.textContent = '❚❚';
     pos = Math.max(0, Math.min(i, chunks.length - 1));
-    if (engine === 'openai') stepOpenAI(my);
+    if (engine === 'remote') stepRemote(my);
     else stepBrowser(my, pickVoice());
   }
 
@@ -355,11 +357,17 @@
     if (my !== session || !active) return;
 
     lang = detectLang(paras.join(' '));
-    // OpenAI voice is the default whenever a key is saved; the browser voice only if chosen explicitly in Options.
-    const cfg = await chrome.storage.local.get({ ttsEngine: null, openaiKey: '' });
-    const want = cfg.ttsEngine || (cfg.openaiKey ? 'openai' : 'browser');
-    engine = want === 'openai' && cfg.openaiKey ? 'openai' : 'browser';
-    if (want === 'openai' && !cfg.openaiKey) notice = 'No OpenAI key set in Options. Using the browser voice.';
+    // The background worker knows which engine is chosen in Options and whether it is set up.
+    let eng = { engine: 'browser' };
+    try {
+      eng = (await chrome.runtime.sendMessage({ type: 'tts-engine' })) || eng;
+    } catch (e) {
+      console.warn(e);
+    }
+    engine = eng.engine === 'browser' ? 'browser' : 'remote';
+    voiceLabel = eng.label || '';
+    maxChunk = eng.maxChunk || 700;
+    if (eng.notice) notice = eng.notice;
     chunks = buildChunks();
     if (!chunks.length) return stop();
 

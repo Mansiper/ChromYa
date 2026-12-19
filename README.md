@@ -1,6 +1,6 @@
 # ChromYa
 
-A Chrome extension (Manifest V3, Chrome 134+; the translator needs Chrome 138+). No build step. External services are used only if you enable them: OpenAI voice, AI ad removal, AI translation.
+A Chrome extension (Manifest V3, Chrome 134+; the translator needs Chrome 138+). No build step. External services are used only if you enable them: cloud voices (OpenAI, ElevenLabs, Google Cloud, your own server), AI ad removal, AI translation.
 
 ## Install
 
@@ -76,9 +76,16 @@ Click the toolbar button or press **Alt+Shift+L** (again to stop, any time). A s
 
 - Extracts the article (Mozilla Readability); language is detected automatically (Russian / English).
 - **Selected text:** if text is selected, only the selection is analyzed and read. A checkbox in Options sends the selection **straight to the voice** with no ad filtering or AI analysis.
-- **Voice engine** (Options): the browser's built-in voice (free), or **OpenAI text-to-speech** (default model `gpt-4o-mini-tts`, voice `coral`; both changeable). If an OpenAI key is saved and the engine was never chosen, OpenAI is used. OpenAI voices detect the language from the text; the next two chunks are pre-fetched so playback does not stall, and if OpenAI fails the reader falls back to the browser voice. Realtime models (`gpt-realtime-*`) cannot be used, only text-to-speech models.
+- **Voice engine** (Options; also used by the 🔊 Listen button of the translation popup, which speaks the translation in the target language):
+  - **Browser** – the system voice, free, all languages.
+  - **Kokoro (local)** – open-weights Kokoro-82M running inside the extension (WebAssembly, no key, no server). English only; other languages fall back to the browser voice. The model (~90 MB) is downloaded once on first use. CPU-only, so expect about real-time speed or slower on weak machines.
+  - **OpenAI** text-to-speech (default model `gpt-4o-mini-tts`, voice `coral`; both changeable).
+  - **Custom server** – any OpenAI-compatible `/audio/speech` endpoint: base URL, optional key, model, voice. Covers free self-hosted models (e.g. Kokoro-FastAPI at `http://localhost:8880/v1`, openedai-speech / Piper, LocalAI) and hosted services with that API. This is the way to get free local voices for languages Kokoro lacks (e.g. Russian).
+  - **ElevenLabs** – API key, voice ID, model (default `eleven_multilingual_v2`).
+  - **Google Cloud Text-to-Speech** – API key, optional voice name; the language is taken from the text.
+  If an OpenAI key is saved and the engine was never chosen, OpenAI is used. If the chosen engine is not set up or fails, the browser voice is used. OpenAI voices detect the language from the text; the next two chunks are pre-fetched so playback does not stall, and if OpenAI fails the reader falls back to the browser voice. Realtime models (`gpt-realtime-*`) cannot be used, only text-to-speech models.
 - **Cost:** text is sent in chunks of up to ~700 characters (each request is capped at 4000), once each. Stopping early sends nothing more, except the two chunks already pre-fetched. Changing the speed sends nothing. `tts-1` is generally cheaper than `gpt-4o-mini-tts`; the browser voice is free.
-- **Audio cache** (Options, on by default): generated speech is stored in the browser (IndexedDB, up to 400 clips, oldest evicted first), keyed by model + voice + text, so re-reading or going back is free. Options shows the clip count and has a **Clear cache** button.
+- **Audio cache** (Options, on by default): generated speech is stored in the browser (IndexedDB, up to 400 clips, oldest evicted first), keyed by engine + model + voice + text, so re-reading or going back is free (not used for the local Kokoro voice). Options shows the clip count and has a **Clear cache** button.
 - Floating panel: previous / next paragraph, pause, speed, stop.
 - Ads and promo blocks are skipped: simple keyword filtering always, plus an LLM if you add a key in Options: **Anthropic** (default model `claude-haiku-5-5`) or **OpenAI** (default `gpt-4o-mini`); models are changeable. Keys are stored only in this browser. OpenAI voice and ad removal share the same OpenAI key and use your API credits.
 - **Custom ad-removal rules:** the *System message* box in Options replaces the built-in rules; empty means the built-in rules are used. **Insert built-in rules to edit** fills the box with the original text. The reply-format instruction (`{"remove":[indices]}`) is always appended automatically.
@@ -90,7 +97,7 @@ Select text and press **Alt+Shift+Y**, or right-click → **Translate selection*
 - **Translate into:** set in Options (language code, default `ru`). Text already in that language is translated into English (or Russian if English is the target).
 - **Switch languages in the popup:** the header has *from* (Auto-detect or a language) and *to* drop-downs and a **⇄** swap button; changing them re-translates immediately (picking a *to* language is saved as the new default target, the same setting as in Options; the *from* language and ⇄ swaps apply to that popup only). **Improve with AI** uses the selected target language and, for a single word or short phrase, lists all its meanings grouped by part of speech.
 - The first time a language pair is used the popup shows **Download and translate** (Chrome needs a click to start the download).
-- Buttons: **Copy**; **🔊 Listen** (OpenAI voice through the audio cache, or the browser voice without a key); **✨ Improve with AI** (re-translates with your configured chat model; uses tokens, and also works when the built-in translator is unavailable).
+- Buttons: **Copy**; **🔊 Listen** (the voice engine chosen in Options, or the browser voice); **✨ Improve with AI** (re-translates with your configured chat model; uses tokens, and also works when the built-in translator is unavailable).
 
 ### Features on/off
 Options → **Features** has a checkbox for mouse gestures, auto picture-in-picture, read aloud, translate, the book reader and the blank-tab cleanup. Gestures and PiP switches apply to open pages immediately; the others apply on the next action. Turning off auto-PiP hands the page's own auto-PiP handler back to the site. The new-tab replacement cannot be switched off from inside the extension; disable or remove the extension to get Chrome's page back.
@@ -110,7 +117,7 @@ Options → **Features** has a checkbox for mouse gestures, auto picture-in-pict
 Open from `chrome://extensions` → Details → Extension options:
 - Feature on/off checkboxes; translation target language.
 - PiP window type (custom / native).
-- Voice engine, OpenAI speech model / voice, audio cache, "selected text straight to the voice".
+- Voice engine and its settings (Kokoro / OpenAI / custom server / ElevenLabs / Google), audio cache, "selected text straight to the voice".
 - Ad-removal provider (Anthropic / OpenAI), custom system message, API keys and models.
 
 ## Known restrictions

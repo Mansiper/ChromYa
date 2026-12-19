@@ -5,6 +5,16 @@ const DEFAULTS = {
   ttsEngine: 'browser',
   ttsModel: 'gpt-4o-mini-tts',
   ttsVoice: 'coral',
+  ttsCustomUrl: '',
+  ttsCustomKey: '',
+  ttsCustomModel: 'kokoro',
+  ttsCustomVoice: 'af_heart',
+  elevenKey: '',
+  elevenVoice: '21m00Tcm4TlvDq8ikWAM',
+  elevenModel: 'eleven_multilingual_v2',
+  googleKey: '',
+  googleVoice: '',
+  kokoroVoice: 'af_heart',
   provider: 'anthropic',
   openaiKey: '',
   openaiModel: 'gpt-4o-mini',
@@ -15,6 +25,15 @@ const DEFAULTS = {
   cacheAudio: true,
   translateTo: 'ru',
 };
+// Text fields of the voice engines: element id = storage key.
+const VOICE_FIELDS = [
+  'ttsCustomUrl', 'ttsCustomKey', 'ttsCustomModel', 'ttsCustomVoice',
+  'elevenKey', 'elevenVoice', 'elevenModel', 'googleKey', 'googleVoice', 'kokoroVoice',
+];
+const showEngine = () =>
+  document.querySelectorAll('[data-engine]').forEach((d) => (d.hidden = d.dataset.engine !== $('engine').value));
+$('engine').addEventListener('change', showEngine);
+
 const FEATURES = ['gestures', 'autoPip', 'readAloud', 'bookReader', 'sweepBlank', 'translate'];
 FEATURES.forEach((f) => (DEFAULTS[f] = true));
 
@@ -31,6 +50,8 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
   $('engine').value = s.ttsEngine;
   $('ttsModel').value = s.ttsModel;
   $('ttsVoice').value = s.ttsVoice;
+  VOICE_FIELDS.forEach((f) => ($(f).value = s[f]));
+  showEngine();
   $('provider').value = s.provider;
   $('okey').value = s.openaiKey;
   $('omodel').value = s.openaiModel;
@@ -51,6 +72,7 @@ $('save').addEventListener('click', async () => {
     ttsEngine: $('engine').value,
     ttsModel: $('ttsModel').value.trim() || DEFAULTS.ttsModel,
     ttsVoice: $('ttsVoice').value.trim() || DEFAULTS.ttsVoice,
+    ...Object.fromEntries(VOICE_FIELDS.map((f) => [f, $(f).value.trim() || DEFAULTS[f]])),
     provider: $('provider').value,
     openaiKey: $('okey').value.trim(),
     openaiModel: $('omodel').value.trim() || DEFAULTS.openaiModel,
