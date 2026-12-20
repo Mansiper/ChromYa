@@ -4,6 +4,8 @@
 (() => {
   if (window.__smartPip) return;
   window.__smartPip = true;
+  // Don't run inside our own Document PiP window (a top-level about:blank opened by a page): no hover button there.
+  if (window.top === window && (location.href === 'about:blank' || location.protocol === 'about:')) return;
   if (!('mediaSession' in navigator) || typeof MediaSession === 'undefined') return;
 
   // Sites (YouTube, ...) register their own handler; ignore theirs so ours always wins.
@@ -33,6 +35,11 @@
     button{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:6px;padding:5px 9px;font-size:13px;cursor:pointer;min-width:34px}
     button:hover{background:rgba(255,255,255,.3)}
     input[type=range]{width:100%;margin:0;accent-color:#fff}
+    .volwrap{position:relative;display:flex}
+    .volpop{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);padding:0 0 6px;display:none}
+    .volwrap:hover .volpop{display:block}
+    .volpop div{background:rgba(20,22,28,.92);border-radius:6px;padding:10px 6px;display:flex}
+    input.vol{writing-mode:vertical-lr;direction:rtl;width:16px;height:90px;margin:0}
   `;
 
   let pip = null;
@@ -106,6 +113,7 @@
       if (wasDisabled) video.disablePictureInPicture = false;
       await video.requestPictureInPicture();
       nativeManual = manual;
+      hideHover();
       // Native window: Chrome's own pause button is indistinguishable from the site pausing, so only undo a
       // pause that happens right after the tab was hidden (the site reacting to the tab switch).
       const onPause = () => {
@@ -190,6 +198,13 @@
     const speedBtn = h(doc, 'button', { text: '1×', title: 'Speed (click, or < >)' });
     const seek = h(doc, 'input', { type: 'range', min: '0', max: '1000', value: '0' });
     let seeking = false;
+    const muteBtn = h(doc, 'button', { text: '🔊', title: 'Mute (M)' });
+    const vol = h(doc, 'input', { type: 'range', min: '0', max: '100', value: '100', class: 'vol', title: 'Volume (↑ ↓)' });
+    muteBtn.addEventListener('click', () => (video.muted = !video.muted));
+    vol.addEventListener('input', () => {
+      video.volume = vol.value / 100;
+      if (video.muted && video.volume > 0) video.muted = false;
+    });
 
     const togglePlay = () => {
       userPaused = !video.paused;
@@ -247,6 +262,7 @@
         playBtn,
         h(doc, 'button', { text: '+10', title: 'Forward 10 s', onclick: () => skip(10) }),
         speedBtn,
+        h(doc, 'div', { class: 'volwrap' }, muteBtn, h(doc, 'div', { class: 'volpop' }, h(doc, 'div', {}, vol))),
         h(doc, 'div', { class: 'sp' }),
         h(doc, 'button', { text: '⛶', title: 'Fullscreen (F)', onclick: toggleFs }),
         h(doc, 'button', { text: '↩', title: 'Back to tab', onclick: backToTab }),
@@ -271,10 +287,12 @@
     const sync = () => {
       playBtn.textContent = video.paused ? '▶' : '❚❚';
       speedBtn.textContent = `${video.playbackRate}×`;
+      muteBtn.textContent = video.muted || video.volume === 0 ? '🔇' : '🔊';
+      vol.value = String(video.muted ? 0 : Math.round(video.volume * 100));
       if (!seeking && isFinite(video.duration) && video.duration > 0)
         seek.value = String(Math.round((video.currentTime / video.duration) * 1000));
     };
-    ['play', 'pause', 'ratechange', 'timeupdate', 'durationchange'].forEach((ev) => video.addEventListener(ev, sync));
+    ['play', 'pause', 'ratechange', 'timeupdate', 'durationchange', 'volumechange'].forEach((ev) => video.addEventListener(ev, sync));
     sync();
 
     // Video ended and nothing new started within 20 s -> close the PiP window (pausing by hand does not count).
@@ -338,7 +356,7 @@
       clearTimeout(idleTimer);
       clearTimeout(stopTimer);
       STOP_EVENTS.forEach((ev) => video.removeEventListener(ev, armStop));
-      ['play', 'pause', 'ratechange', 'timeupdate', 'durationchange'].forEach((ev) => video.removeEventListener(ev, sync));
+      ['play', 'pause', 'ratechange', 'timeupdate', 'durationchange', 'volumechange'].forEach((ev) => video.removeEventListener(ev, sync));
       video.removeEventListener('click', togglePlay);
       video.removeEventListener('dblclick', toggleFs);
       moving = true;
@@ -356,6 +374,7 @@
     });
 
     pip = { win, video, manual };
+    hideHover();
     win.focus?.();
   }
 
