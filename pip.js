@@ -372,6 +372,19 @@
   let hbBtn = null;
   let hbVideo = null;
   let hbHide = 0;
+  let hbDragging = false;
+  let suppressClick = false;
+  let hbCorner = 'tr'; // t/b + l/r
+  try {
+    const c = localStorage.getItem('smartPipCorner');
+    if (/^[tb][lr]$/.test(c)) hbCorner = c;
+  } catch {}
+  function placeHover(r) {
+    const x = hbCorner[1] === 'r' ? r.right - 42 : r.left + 8;
+    const y = hbCorner[0] === 'b' ? r.bottom - 42 : r.top + 8;
+    hbHost.style.left = Math.max(4, Math.min(x, innerWidth - 42)) + 'px';
+    hbHost.style.top = Math.max(4, Math.min(y, innerHeight - 42)) + 'px';
+  }
   function hoverButton() {
     if (hbHost) return hbBtn;
     hbHost = document.createElement('div');
@@ -388,9 +401,45 @@
       e.stopPropagation();
       e.preventDefault();
     };
-    ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick', 'contextmenu'].forEach((t) => hbBtn.addEventListener(t, swallow));
+    ['mousedown', 'mouseup', 'dblclick', 'contextmenu'].forEach((t) => hbBtn.addEventListener(t, swallow));
+    // Drag the button to move it; on release it snaps to the nearest corner of the video (remembered).
+    let drag = null;
+    hbBtn.addEventListener('pointerdown', (e) => {
+      swallow(e);
+      if (e.button !== 0) return;
+      const hr = hbHost.getBoundingClientRect();
+      drag = { dx: e.clientX - hr.left, dy: e.clientY - hr.top, sx: e.clientX, sy: e.clientY, moved: false };
+      hbBtn.setPointerCapture(e.pointerId);
+    });
+    hbBtn.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 5) return;
+      drag.moved = hbDragging = true;
+      hbHost.style.left = Math.max(0, Math.min(e.clientX - drag.dx, innerWidth - 34)) + 'px';
+      hbHost.style.top = Math.max(0, Math.min(e.clientY - drag.dy, innerHeight - 34)) + 'px';
+    });
+    hbBtn.addEventListener('pointerup', (e) => {
+      swallow(e);
+      const d = drag;
+      drag = null;
+      if (!d || !d.moved) return;
+      if (hbVideo) {
+        const r = hbVideo.getBoundingClientRect();
+        const hr = hbHost.getBoundingClientRect();
+        hbCorner = (hr.top + 17 < (r.top + r.bottom) / 2 ? 't' : 'b') + (hr.left + 17 < (r.left + r.right) / 2 ? 'l' : 'r');
+        try {
+          localStorage.setItem('smartPipCorner', hbCorner);
+        } catch {}
+        placeHover(r);
+      }
+      // the click that follows a drag must not open PiP
+      suppressClick = true;
+      setTimeout(() => (suppressClick = false), 0);
+      hbDragging = false;
+    });
     hbBtn.addEventListener('click', (e) => {
       swallow(e);
+      if (suppressClick) return;
       const v = hbVideo;
       hideHover();
       if (v) enter(v);
@@ -403,13 +452,15 @@
     clearTimeout(hbHide);
     if (hbHost) hbHost.style.display = 'none';
     hbVideo = null;
+    hbDragging = false;
   }
   let hoverQueued = false;
   let lastX = 0;
   let lastY = 0;
   function updateHover() {
     hoverQueued = false;
-    if (!pipOn || pip || document.pictureInPictureElement) return hideHover();
+    if (hbDragging) return;
+    if (!pipOn || pip || document.pictureInPictureElement || document.fullscreenElement) return hideHover();
     let best = null;
     let bestArea = Infinity;
     for (const v of document.querySelectorAll('video')) {
@@ -432,10 +483,7 @@
     hoverButton();
     hbVideo = best;
     const r = best.getBoundingClientRect();
-    const x = Math.max(4, Math.min(r.right - 42, innerWidth - 42));
-    const y = Math.max(4, Math.min(r.top + 8, innerHeight - 42));
-    hbHost.style.left = x + 'px';
-    hbHost.style.top = y + 'px';
+    placeHover(r);
     hbHost.style.display = 'block';
   }
   document.addEventListener(
@@ -450,6 +498,7 @@
     },
     { capture: true, passive: true }
   );
+  document.addEventListener('fullscreenchange', () => document.fullscreenElement && hideHover());
   document.addEventListener('scroll', () => hbVideo && hideHover(), { capture: true, passive: true });
 
   try {
