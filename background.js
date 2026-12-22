@@ -191,7 +191,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   switch (msg?.type) {
     case 'gesture':
       if (!tab) break;
-      if (msg.action === 'close') chrome.tabs.remove(tab.id);
+      if (msg.action === 'close') {
+        if (!tab.pinned) chrome.tabs.remove(tab.id);
+      }
       else if (msg.action === 'new') chrome.tabs.create({});
       else if (msg.action === 'reload') chrome.tabs.reload(tab.id);
       else if (msg.action === 'back') chrome.tabs.goBack(tab.id).catch(() => {});
